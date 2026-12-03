@@ -1,9 +1,10 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Request, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.ratelimit import client_ip, hit
 from app.modules.venues import service
 from app.modules.venues.schemas import VenueList, VenueOut, VenueSubmissionCreate
 
@@ -25,7 +26,8 @@ def get_venues(
 
 
 @router.post("/submit", status_code=201)
-def submit_venue(payload: VenueSubmissionCreate, db: Session = Depends(get_db)):
+def submit_venue(payload: VenueSubmissionCreate, request: Request, db: Session = Depends(get_db)):
+    hit(f"venue-submit:ip:{client_ip(request)}", 5, 3600)
     submission = service.submit(db, payload)
     return {"id": submission.id, "status": submission.status}
 

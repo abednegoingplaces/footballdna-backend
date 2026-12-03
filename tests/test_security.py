@@ -145,3 +145,10 @@ def test_production_refuses_default_secret(monkeypatch):
 def test_payment_routes_are_not_exposed(client):
     t = register(client, "payer")
     assert client.post("/api/v1/payments/subscribe", json={"plan": "premium"}, headers=auth(t)).status_code == 404
+
+
+def test_venue_submissions_are_rate_limited(client):
+    body = {"name": "Bar", "address": "1 Road", "city": "Nairobi"}
+    codes = [client.post("/api/v1/venues/submit", json=body).status_code for _ in range(7)]
+    assert codes[:5] == [201] * 5
+    assert 429 in codes
