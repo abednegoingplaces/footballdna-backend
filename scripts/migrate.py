@@ -45,6 +45,9 @@ STATEMENTS = [
     "UPDATE matches SET competition_code = 'WC', season = '2026' WHERE competition_code IS NULL",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS favorite_team_crest VARCHAR",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS favorite_competition VARCHAR",
+    # Country on the account (watch parties by country)
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS country VARCHAR",
+    "CREATE INDEX IF NOT EXISTS ix_users_country ON users (country)",
     # timestamp columns were added to legacy tables after their first deploy
     "ALTER TABLE matches ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now()",
     "ALTER TABLE matches ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ",

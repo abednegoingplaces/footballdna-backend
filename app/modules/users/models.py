@@ -19,6 +19,8 @@ class User(Base):
     favorite_team = Column(String, nullable=True)
     favorite_team_crest = Column(String, nullable=True)
     favorite_competition = Column(String, nullable=True)
+    # Country name in English (e.g. "Kenya"); used to show local watch parties.
+    country = Column(String, nullable=True, index=True)
     tactical_style = Column(String, nullable=True)
     rivalry_level = Column(Integer, default=5)
 

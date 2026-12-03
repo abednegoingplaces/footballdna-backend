@@ -10,6 +10,7 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=6)
     full_name: Optional[str] = None
+    country: Optional[str] = Field(default=None, max_length=60)
     # Optional DNA profile captured during the profile builder flow
     favorite_team: Optional[str] = None
     tactical_style: Optional[str] = None
@@ -55,6 +56,8 @@ class TokenUser(BaseModel):
     full_name: Optional[str] = None
     avatar_url: Optional[str] = None
     favorite_team: Optional[str] = None
+    favorite_competition: Optional[str] = None
+    country: Optional[str] = None
     tactical_style: Optional[str] = None
     rivalry_level: Optional[int] = None
     total_points: int = 0

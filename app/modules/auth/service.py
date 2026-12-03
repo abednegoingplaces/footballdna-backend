@@ -44,6 +44,7 @@ def register(db: Session, payload: RegisterRequest) -> tuple[User, str, str]:
         email=payload.email,
         hashed_password=hash_password(payload.password),
         full_name=payload.full_name,
+        country=(payload.country or "").strip() or None,
         favorite_team=payload.favorite_team,
         tactical_style=payload.tactical_style,
         rivalry_level=payload.rivalry_level if payload.rivalry_level is not None else 5,

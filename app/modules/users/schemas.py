@@ -14,6 +14,7 @@ class UserPublic(BaseModel):
     favorite_team: Optional[str] = None
     favorite_team_crest: Optional[str] = None
     favorite_competition: Optional[str] = None
+    country: Optional[str] = None
     tactical_style: Optional[str] = None
     avatar_url: Optional[str] = None
     total_points: int = 0
@@ -34,6 +35,7 @@ class UserUpdate(BaseModel):
     favorite_team: Optional[str] = None
     favorite_team_crest: Optional[str] = None
     favorite_competition: Optional[str] = None
+    country: Optional[str] = None
     tactical_style: Optional[str] = None
     rivalry_level: Optional[int] = None
     avatar_url: Optional[str] = None
@@ -49,5 +51,6 @@ class InterestsUpdate(BaseModel):
     favorite_team: Optional[str] = None
     favorite_team_crest: Optional[str] = None
     favorite_competition: Optional[str] = None
+    country: Optional[str] = None
     tactical_style: Optional[str] = None
     rivalry_level: Optional[int] = None

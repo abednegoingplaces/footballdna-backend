@@ -223,3 +223,15 @@ def test_venue_submission_ignores_submitted_by_from_body(client, db, monkeypatch
 
 def test_venue_submission_needs_country(client):
     assert client.post("/api/v1/venues/submit", json={"name": "X Bar", "address": "1 Road", "city": "Lima"}).status_code == 422
+
+
+def test_signup_saves_country(client):
+    r = client.post(
+        "/api/v1/auth/register",
+        json={"username": "kenyafan", "email": "ke@example.com", "password": "secret123", "country": "Kenya"},
+    )
+    assert r.status_code == 201 and r.json()["user"]["country"] == "Kenya"
+    me = client.get("/api/v1/users/me", headers=auth(r.json()))
+    assert me.json()["country"] == "Kenya"
+    upd = client.put("/api/v1/users/me/interests", json={"country": "Nigeria"}, headers=auth(r.json()))
+    assert upd.json()["country"] == "Nigeria"
