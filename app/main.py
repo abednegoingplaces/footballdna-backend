@@ -17,7 +17,6 @@ from app.modules.auth.router import router as auth_router
 from app.modules.leaderboard.router import router as leaderboard_router
 from app.modules.matches.router import router as matches_router
 from app.modules.notifications.router import router as notifications_router
-from app.modules.payments.router import router as payments_router
 from app.modules.players.router import router as players_router
 from app.modules.predictions.router import router as predictions_router
 from app.modules.stats.router import router as stats_router
@@ -65,7 +64,6 @@ def create_app() -> FastAPI:
         notifications_router,
         players_router,
         stats_router,
-        payments_router,
         admin_router,
     ]
     for router in routers:

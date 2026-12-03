@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.ratelimit import client_ip, hit
 from app.modules.auth import service
 from app.modules.auth.schemas import (
     AuthResponse,
@@ -19,7 +20,8 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post("/register", response_model=AuthResponse, status_code=201)
-def register(payload: RegisterRequest, db: Session = Depends(get_db)):
+def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+    hit(f"register:ip:{client_ip(request)}", 10, 3600)
     user, access, refresh = service.register(db, payload)
     return {
         "message": "Account created successfully!",
@@ -31,7 +33,9 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=AuthResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    hit(f"login:ip:{client_ip(request)}", 20, 300)
+    hit(f"login:email:{payload.email.lower()}", 10, 900)
     user, access, refresh = service.login(db, payload)
     return {
         "message": "Login successful!",
@@ -62,13 +66,16 @@ def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/password-reset/request")
-def password_reset_request(payload: PasswordResetRequest, db: Session = Depends(get_db)):
+def password_reset_request(payload: PasswordResetRequest, request: Request, db: Session = Depends(get_db)):
+    hit(f"reset:ip:{client_ip(request)}", 5, 3600)
+    hit(f"reset:email:{payload.email.lower()}", 3, 3600)
     service.request_password_reset(db, payload.email)
     return {"message": "If an account uses that email, we've sent it a reset link."}
 
 
 @router.post("/password-reset/confirm")
-def password_reset_confirm(payload: PasswordResetConfirm, db: Session = Depends(get_db)):
+def password_reset_confirm(payload: PasswordResetConfirm, request: Request, db: Session = Depends(get_db)):
+    hit(f"reset-confirm:ip:{client_ip(request)}", 10, 3600)
     service.confirm_password_reset(db, payload)
     return {"message": "Password reset successfully!"}
 
@@ -89,7 +96,8 @@ def google_config():
 
 
 @router.post("/google", response_model=AuthResponse)
-def google_login(payload: GoogleLoginRequest, db: Session = Depends(get_db)):
+def google_login(payload: GoogleLoginRequest, request: Request, db: Session = Depends(get_db)):
+    hit(f"google:ip:{client_ip(request)}", 20, 300)
     user, access, refresh, created = service.google_login(db, payload.credential)
     return {
         "message": "Account created with Google!" if created else "Login successful!",

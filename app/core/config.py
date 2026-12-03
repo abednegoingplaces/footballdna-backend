@@ -77,7 +77,11 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    s = Settings()
+    if s.ENVIRONMENT == "production" and s.SECRET_KEY in ("", "change-me-in-production"):
+        # Anyone could forge login tokens with the default key. Refuse to start.
+        raise RuntimeError("SECRET_KEY must be set to a long random value in production")
+    return s
 
 
 settings = get_settings()

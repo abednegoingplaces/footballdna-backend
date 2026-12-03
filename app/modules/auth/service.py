@@ -158,6 +158,11 @@ def google_login(db: Session, credential: str) -> tuple[User, str, str, bool]:
     if not user:
         user = db.query(User).filter(User.email == email).first()
         if user:  # existing email account: link Google to it
+            if not user.is_verified:
+                # Nobody proved they own this email before, so a password set
+                # on it may belong to someone else. Google has now proved
+                # ownership; drop that password so only the real owner gets in.
+                user.hashed_password = None
             user.google_id = google_id
             user.is_verified = True
     created = False

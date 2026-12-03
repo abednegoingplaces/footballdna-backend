@@ -50,6 +50,19 @@ def update_interests(db: Session, user: User, payload: InterestsUpdate) -> User:
 
 
 def delete_account(db: Session, user: User) -> None:
+    """Delete the user and everything tied to them, in one transaction."""
+    from app.modules.notifications.models import Notification
+    from app.modules.payments.models import Subscription
+    from app.modules.predictions.models import Prediction
+    from app.modules.venues.models import VenueSubmission
+
+    for model, column in (
+        (Prediction, Prediction.user_id),
+        (Notification, Notification.user_id),
+        (Subscription, Subscription.user_id),
+        (VenueSubmission, VenueSubmission.submitted_by),
+    ):
+        db.query(model).filter(column == user.id).delete(synchronize_session=False)
     db.delete(user)
     db.commit()
 

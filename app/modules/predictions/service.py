@@ -5,6 +5,8 @@ Scoring rules:
   * correct outcome  -> 1 point
   * otherwise        -> 0 points
 """
+from datetime import datetime, timezone
+
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
@@ -35,11 +37,24 @@ def list_for_user(db: Session, user_id: str) -> list[Prediction]:
     )
 
 
+def is_locked(match: Match) -> bool:
+    """A match is closed for predictions from its kick-off time, whatever its
+    synced status says (status can lag behind by a couple of minutes)."""
+    if match.status in ("live", "finished"):
+        return True
+    if match.match_date is None:
+        return False
+    kickoff = match.match_date
+    if kickoff.tzinfo is None:  # SQLite returns naive datetimes
+        kickoff = kickoff.replace(tzinfo=timezone.utc)
+    return kickoff <= datetime.now(timezone.utc)
+
+
 def upsert(db: Session, user_id: str, payload: PredictionCreate) -> Prediction:
     match = db.query(Match).filter(Match.id == payload.match_id).first()
     if not match:
         raise HTTPException(status_code=404, detail="Match not found")
-    if match.status in ("live", "finished"):
+    if is_locked(match):
         raise HTTPException(
             status_code=400, detail="Predictions are locked once a match kicks off"
         )
@@ -79,7 +94,7 @@ def _owned(db: Session, prediction_id: str, user_id: str) -> Prediction:
 
 def _assert_open(db: Session, pred: Prediction) -> None:
     match = db.query(Match).filter(Match.id == pred.match_id).first()
-    if match and match.status in ("live", "finished"):
+    if match and is_locked(match):
         raise HTTPException(
             status_code=400, detail="Match already started — prediction is locked"
         )
