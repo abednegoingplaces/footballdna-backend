@@ -23,6 +23,7 @@ from app.modules.auth.schemas import (
 )
 from app.core.config import settings
 from app.modules.users.models import User
+from app.modules.users.usernames import is_taken
 
 
 def _tokens_for(user: User) -> tuple[str, str]:
@@ -35,7 +36,7 @@ def _tokens_for(user: User) -> tuple[str, str]:
 def register(db: Session, payload: RegisterRequest) -> tuple[User, str, str]:
     if db.query(User).filter(User.email == payload.email).first():
         raise HTTPException(status_code=400, detail="Email already registered")
-    if db.query(User).filter(User.username == payload.username).first():
+    if is_taken(db, payload.username):
         raise HTTPException(status_code=400, detail="Username already taken")
 
     user = User(
@@ -127,9 +128,11 @@ def confirm_password_reset(db: Session, payload: PasswordResetConfirm) -> None:
 # --- Google sign-in -------------------------------------------------------------
 
 def _unique_username(db: Session, email: str) -> str:
-    base = re.sub(r"[^a-z0-9_]", "", email.split("@")[0].lower())[:20] or "fan"
+    base = re.sub(r"[^a-z0-9_]", "", email.split("@")[0].lower())[:16]
+    if len(base) < 3:
+        base = f"fan{base}"
     name, n = base, 1
-    while db.query(User).filter(User.username == name).first():
+    while is_taken(db, name):
         n += 1
         name = f"{base}{n}"
     return name

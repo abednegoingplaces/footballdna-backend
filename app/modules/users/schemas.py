@@ -1,6 +1,8 @@
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
+
+from app.modules.users.usernames import check_format
 
 
 class UserPublic(BaseModel):
@@ -35,6 +37,12 @@ class UserUpdate(BaseModel):
     tactical_style: Optional[str] = None
     rivalry_level: Optional[int] = None
     avatar_url: Optional[str] = None
+
+    @field_validator("username")
+    @classmethod
+    def _username(cls, v: Optional[str]) -> Optional[str]:
+        return None if v is None else check_format(v)
+
 
 
 class InterestsUpdate(BaseModel):

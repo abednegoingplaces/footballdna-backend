@@ -1,10 +1,12 @@
 from typing import Optional
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from app.modules.users.usernames import check_format
 
 
 class RegisterRequest(BaseModel):
-    username: str = Field(min_length=2, max_length=40)
+    username: str
     email: EmailStr
     password: str = Field(min_length=6)
     full_name: Optional[str] = None
@@ -12,6 +14,11 @@ class RegisterRequest(BaseModel):
     favorite_team: Optional[str] = None
     tactical_style: Optional[str] = None
     rivalry_level: Optional[int] = None
+
+    @field_validator("username")
+    @classmethod
+    def _username(cls, v: str) -> str:
+        return check_format(v)
 
 
 class LoginRequest(BaseModel):

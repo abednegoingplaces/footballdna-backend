@@ -5,6 +5,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.ratelimit import client_ip, hit
 from app.modules.auth import service
+from app.modules.users.usernames import check_format, is_taken
 from app.modules.auth.schemas import (
     AuthResponse,
     GoogleLoginRequest,
@@ -78,6 +79,19 @@ def password_reset_confirm(payload: PasswordResetConfirm, request: Request, db: 
     hit(f"reset-confirm:ip:{client_ip(request)}", 10, 3600)
     service.confirm_password_reset(db, payload)
     return {"message": "Password reset successfully!"}
+
+
+@router.get("/username-available")
+def username_available(username: str, request: Request, db: Session = Depends(get_db)):
+    """Live check for the sign-up form. Rate-limited so it can't list every name."""
+    hit(f"username-check:ip:{client_ip(request)}", 60, 60)
+    try:
+        name = check_format(username)
+    except ValueError as exc:
+        return {"available": False, "reason": str(exc)}
+    if is_taken(db, name):
+        return {"available": False, "reason": "That username is taken."}
+    return {"available": True, "reason": None}
 
 
 @router.get("/features")

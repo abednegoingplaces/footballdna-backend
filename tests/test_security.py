@@ -152,3 +152,35 @@ def test_venue_submissions_are_rate_limited(client):
     codes = [client.post("/api/v1/venues/submit", json=body).status_code for _ in range(7)]
     assert codes[:5] == [201] * 5
     assert 429 in codes
+
+
+# --- Usernames ------------------------------------------------------------------
+
+def _signup(client, username, email):
+    return client.post("/api/v1/auth/register", json={"username": username, "email": email, "password": "secret123"})
+
+
+@pytest.mark.parametrize("bad", ["ab", "has space", "dot.name", "emoji😀", "a" * 21, "hash#tag", "dash-name"])
+def test_username_format_rejected(client, bad):
+    assert _signup(client, bad, "fmt@example.com").status_code == 422
+
+
+def test_username_unique_ignoring_case(client):
+    assert _signup(client, "Abeddy", "one@example.com").status_code == 201
+    r = _signup(client, "abeddy", "two@example.com")
+    assert r.status_code == 400 and "taken" in r.json()["detail"].lower()
+
+
+def test_username_availability_endpoint(client):
+    _signup(client, "Taken_1", "t@example.com")
+    check = lambda n: client.get("/api/v1/auth/username-available", params={"username": n}).json()
+    assert check("taken_1")["available"] is False
+    assert check("free_name")["available"] is True
+    assert check("no spaces")["available"] is False
+
+
+def test_profile_rename_cannot_take_existing_name(client):
+    _signup(client, "first", "f@example.com")
+    t = register(client, "second")
+    r = client.patch("/api/v1/users/me", json={"username": "FIRST"}, headers=auth(t))
+    assert r.status_code == 400

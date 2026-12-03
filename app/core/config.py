@@ -54,8 +54,14 @@ class Settings(BaseSettings):
     MAIL_FROM: str = ""  # defaults to SMTP_USERNAME
     FRONTEND_URL: str = "https://footballdna-frontend.vercel.app"
 
+    # Brevo (free, 300/day) sends over HTTPS, which Render's free plan allows.
+    # MAIL_FROM must be a sender address verified in Brevo.
+    BREVO_API_KEY: str = ""
+
     @property
     def email_enabled(self) -> bool:
+        if self.BREVO_API_KEY:
+            return bool(self.MAIL_FROM)
         return bool(self.SMTP_HOST and self.SMTP_USERNAME and self.SMTP_PASSWORD)
 
     # --- Third-party stubs ---
