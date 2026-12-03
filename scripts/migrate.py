@@ -38,6 +38,13 @@ STATEMENTS = [
     "ALTER TABLE matches ADD COLUMN IF NOT EXISTS stage_code VARCHAR",
     "ALTER TABLE matches ADD COLUMN IF NOT EXISTS matchday INTEGER",
     "ALTER TABLE matches ADD COLUMN IF NOT EXISTS venue VARCHAR",
+    # FootballDNA pivot: multi-league matches + club-based fan DNA
+    "ALTER TABLE matches ADD COLUMN IF NOT EXISTS competition_code VARCHAR",
+    "ALTER TABLE matches ADD COLUMN IF NOT EXISTS season VARCHAR",
+    "CREATE INDEX IF NOT EXISTS ix_matches_competition_code ON matches (competition_code)",
+    "UPDATE matches SET competition_code = 'WC', season = '2026' WHERE competition_code IS NULL",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS favorite_team_crest VARCHAR",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS favorite_competition VARCHAR",
     # timestamp columns were added to legacy tables after their first deploy
     "ALTER TABLE matches ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now()",
     "ALTER TABLE matches ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ",

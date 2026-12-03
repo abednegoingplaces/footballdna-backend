@@ -12,6 +12,9 @@ class Match(Base):
     # for manually-created matches it is a generated uuid.
     id = Column(String, primary_key=True, default=generate_uuid)
     external_id = Column(Integer, nullable=True, index=True)
+    # football-data competition code (PL, CL, ...). "WC" = archived World Cup rows.
+    competition_code = Column(String, nullable=True, index=True)
+    season = Column(String, nullable=True)
 
     home_team = Column(String, nullable=False)
     home_team_code = Column(String, nullable=True)

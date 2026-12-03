@@ -23,6 +23,14 @@ def normalize_status(raw: Optional[str]) -> str:
     return _STATUS_MAP.get((raw or "").upper(), "scheduled")
 
 
+def _season_label(season: dict) -> Optional[str]:
+    """'2026-08-15' / '2027-05-23' -> '2026/27'; single-year seasons -> '2026'."""
+    start, end = (season.get("startDate") or "")[:4], (season.get("endDate") or "")[:4]
+    if not start:
+        return None
+    return f"{start}/{end[2:]}" if end and end != start else start
+
+
 def normalize_match(m: dict) -> dict:
     """Flatten a football-data match into our match shape."""
     home = m.get("homeTeam") or {}
@@ -45,6 +53,8 @@ def normalize_match(m: dict) -> dict:
         "stage_code": m.get("stage"),
         "group_name": group.replace("_", " ").title() if group else None,
         "matchday": m.get("matchday"),
+        "competition_code": (m.get("competition") or {}).get("code"),
+        "season": _season_label(m.get("season") or {}),
         "status": normalize_status(m.get("status")),
         "venue": m.get("venue"),
     }

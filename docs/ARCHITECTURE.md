@@ -8,7 +8,7 @@ own service with minimal churn.
 ## Layout
 
 ```
-worldcupdna-backend/
+footballdna-backend/
 ├── app/
 │   ├── main.py                 # app factory; wires every module router under /api/v1
 │   ├── models_registry.py      # imports all ORM models so create_all sees them

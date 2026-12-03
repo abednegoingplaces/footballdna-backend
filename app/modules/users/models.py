@@ -17,6 +17,8 @@ class User(Base):
 
     # --- Football DNA profile ---
     favorite_team = Column(String, nullable=True)
+    favorite_team_crest = Column(String, nullable=True)
+    favorite_competition = Column(String, nullable=True)
     tactical_style = Column(String, nullable=True)
     rivalry_level = Column(Integer, default=5)
 

@@ -1,4 +1,4 @@
-"""WorldCupDNA API — application entrypoint.
+"""FootballDNA API — application entrypoint.
 
 A modular monolith: each domain lives under ``app/modules/<domain>`` with its
 own models, schemas, service and router. This file wires those routers together
@@ -43,7 +43,7 @@ except Exception as exc:  # pragma: no cover - boot resilience
 def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.APP_NAME,
-        description="FIFA World Cup 2026 fan identity & prediction platform",
+        description="Club football fan identity & prediction platform",
         version=settings.APP_VERSION,
     )
 
@@ -74,7 +74,7 @@ def create_app() -> FastAPI:
     @app.get("/", tags=["meta"])
     def root():
         return {
-            "message": "WorldCupDNA API is live 🏆",
+            "message": "FootballDNA API is live ⚽",
             "version": settings.APP_VERSION,
             "docs": "/docs",
             "api": settings.API_PREFIX,

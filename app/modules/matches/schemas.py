@@ -8,6 +8,8 @@ class MatchOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
+    competition_code: Optional[str] = None
+    season: Optional[str] = None
     home_team: str
     home_team_code: Optional[str] = None
     home_team_crest: Optional[str] = None
@@ -42,6 +44,14 @@ class StandingRow(BaseModel):
     goals_against: int
     goal_difference: int
     points: int
+
+
+class Competition(BaseModel):
+    code: str
+    name: str
+    emblem: Optional[str] = None
+    area: Optional[str] = None
+    current_matchday: Optional[int] = None
 
 
 class GroupStanding(BaseModel):
