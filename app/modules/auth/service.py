@@ -5,8 +5,12 @@ import uuid
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.core.mailer import send_email
 from app.core.security import (
     create_access_token,
+    create_reset_token,
+    read_reset_token,
+    reset_fingerprint_matches,
     create_refresh_token,
     decode_token,
     hash_password,
@@ -85,19 +89,38 @@ def verify_email(db: Session, token: str) -> None:
 
 
 def request_password_reset(db: Session, email: str) -> None:
-    user = db.query(User).filter(User.email == email).first()
-    if user:
-        user.reset_token = str(uuid.uuid4())
-        db.commit()
-        # TODO: send reset email via SendGrid when SENDGRID_API_KEY is configured
+    """Email a one-hour reset link. Silent when the email is unknown, so the
+    endpoint can't be used to find out who has an account."""
+    if not settings.email_enabled:
+        raise HTTPException(status_code=503, detail="Password reset by email isn't available yet.")
+    user = db.query(User).filter(User.email == email.lower().strip()).first()
+    if not user or not user.is_active:
+        return
+    token = create_reset_token(user.id, user.hashed_password)
+    link = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password?token={token}"
+    name = (user.full_name or user.username).split()[0]
+    send_email(
+        user.email,
+        "Reset your FootballDNA password",
+        f"Hi {name},\n\nSomeone asked to reset the password for your FootballDNA account. "
+        f"If it was you, open this link within an hour:\n\n{link}\n\n"
+        "If you didn't ask for this, you can ignore this email. Your password won't change.\n",
+        f"""<p>Hi {name},</p>
+<p>Someone asked to reset the password for your FootballDNA account. If it was you, use the button below within an hour.</p>
+<p><a href="{link}" style="display:inline-block;padding:12px 20px;background:#c6ff3d;color:#070b14;border-radius:8px;font-weight:bold;text-decoration:none">Reset password</a></p>
+<p>If you didn't ask for this, you can ignore this email. Your password won't change.</p>""",
+    )
 
 
 def confirm_password_reset(db: Session, payload: PasswordResetConfirm) -> None:
-    user = db.query(User).filter(User.reset_token == payload.token).first()
-    if not user:
-        raise HTTPException(status_code=400, detail="Invalid or expired reset token")
+    bad = HTTPException(status_code=400, detail="This reset link is invalid or has expired. Request a new one.")
+    data = read_reset_token(payload.token)
+    if not data:
+        raise bad
+    user = db.query(User).filter(User.id == data.get("sub")).first()
+    if not user or not reset_fingerprint_matches(data, user.hashed_password):
+        raise bad
     user.hashed_password = hash_password(payload.new_password)
-    user.reset_token = None
     db.commit()
 
 

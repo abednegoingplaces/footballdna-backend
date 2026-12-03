@@ -4,6 +4,7 @@ We use the ``bcrypt`` library directly rather than passlib: passlib 1.7.x is
 unmaintained and breaks against bcrypt >= 4.1. bcrypt has a hard 72-byte limit
 on the input, so we truncate (after UTF-8 encoding) before hashing/verifying.
 """
+import hashlib
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -54,3 +55,34 @@ def decode_token(token: str) -> Optional[dict]:
         return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
     except JWTError:
         return None
+
+
+# --- Password reset tokens ------------------------------------------------------
+# Signed, expire after an hour, and carry a fingerprint of the current password
+# hash. Once the password changes the fingerprint no longer matches, so each
+# link works only once and needs no database storage.
+
+RESET_TOKEN_MINUTES = 60
+
+
+def _password_fingerprint(hashed_password: Optional[str]) -> str:
+    return hashlib.sha256((hashed_password or "none").encode()).hexdigest()[:16]
+
+
+def create_reset_token(user_id: str, hashed_password: Optional[str]) -> str:
+    return _create_token(
+        {"sub": user_id, "fp": _password_fingerprint(hashed_password)},
+        timedelta(minutes=RESET_TOKEN_MINUTES),
+        "reset",
+    )
+
+
+def read_reset_token(token: str) -> Optional[dict]:
+    data = decode_token(token)
+    if not data or data.get("type") != "reset":
+        return None
+    return data
+
+
+def reset_fingerprint_matches(data: dict, hashed_password: Optional[str]) -> bool:
+    return data.get("fp") == _password_fingerprint(hashed_password)

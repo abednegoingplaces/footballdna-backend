@@ -44,6 +44,20 @@ class Settings(BaseSettings):
         "https://raw.githubusercontent.com/statsbomb/open-data/master/data"
     )
 
+    # --- Email (SMTP). Works with a Gmail app password:
+    # host smtp.gmail.com, port 587, username = the Gmail address,
+    # password = the 16-character app password. Empty = email disabled.
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    MAIL_FROM: str = ""  # defaults to SMTP_USERNAME
+    FRONTEND_URL: str = "https://footballdna-frontend.vercel.app"
+
+    @property
+    def email_enabled(self) -> bool:
+        return bool(self.SMTP_HOST and self.SMTP_USERNAME and self.SMTP_PASSWORD)
+
     # --- Third-party stubs ---
     SENDGRID_API_KEY: str = ""
     STRIPE_SECRET_KEY: str = ""

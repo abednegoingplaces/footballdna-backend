@@ -64,13 +64,22 @@ def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db)):
 @router.post("/password-reset/request")
 def password_reset_request(payload: PasswordResetRequest, db: Session = Depends(get_db)):
     service.request_password_reset(db, payload.email)
-    return {"message": "If that email exists, a reset link has been sent"}
+    return {"message": "If an account uses that email, we've sent it a reset link."}
 
 
 @router.post("/password-reset/confirm")
 def password_reset_confirm(payload: PasswordResetConfirm, db: Session = Depends(get_db)):
     service.confirm_password_reset(db, payload)
     return {"message": "Password reset successfully!"}
+
+
+@router.get("/features")
+def auth_features():
+    """Which optional sign-in features are switched on, so the site only shows working buttons."""
+    return {
+        "google_client_id": settings.GOOGLE_CLIENT_ID or None,
+        "password_reset": settings.email_enabled,
+    }
 
 
 @router.get("/google/config")
