@@ -1,2 +1,2 @@
-﻿$env:DATABASE_URL="postgresql://neondb_owner:npg_0qcKLvreZ8iy@ep-patient-block-aqc6h3vy-pooler.c-8.us-east-1.aws.neon.tech/neondb?sslmode=require"
+# Local dev start. DATABASE_URL and other secrets come from .env (never commit them).
 uvicorn app.main:app --reload
