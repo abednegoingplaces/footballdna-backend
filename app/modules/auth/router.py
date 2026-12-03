@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.modules.auth import service
 from app.modules.auth.schemas import (
     AuthResponse,
+    GoogleLoginRequest,
     LoginRequest,
     PasswordResetConfirm,
     PasswordResetRequest,
@@ -21,6 +23,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     user, access, refresh = service.register(db, payload)
     return {
         "message": "Account created successfully!",
+        "new_user": True,
         "access_token": access,
         "refresh_token": refresh,
         "user": user,
@@ -70,11 +73,19 @@ def password_reset_confirm(payload: PasswordResetConfirm, db: Session = Depends(
     return {"message": "Password reset successfully!"}
 
 
-@router.get("/google")
-def google_login():
-    return {"message": "Google OAuth coming soon"}
+@router.get("/google/config")
+def google_config():
+    """Public client ID for the site's Google button (null = not configured)."""
+    return {"client_id": settings.GOOGLE_CLIENT_ID or None}
 
 
-@router.get("/google/callback")
-def google_callback():
-    return {"message": "Google OAuth callback coming soon"}
+@router.post("/google", response_model=AuthResponse)
+def google_login(payload: GoogleLoginRequest, db: Session = Depends(get_db)):
+    user, access, refresh, created = service.google_login(db, payload.credential)
+    return {
+        "message": "Account created with Google!" if created else "Login successful!",
+        "new_user": created,
+        "access_token": access,
+        "refresh_token": refresh,
+        "user": user,
+    }

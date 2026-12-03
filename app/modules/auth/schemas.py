@@ -19,6 +19,11 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class GoogleLoginRequest(BaseModel):
+    """The ID token ("credential") Google's sign-in button hands the browser."""
+    credential: str
+
+
 class RefreshRequest(BaseModel):
     refresh_token: str
 
@@ -54,5 +59,7 @@ class AuthResponse(BaseModel):
     message: str
     access_token: str
     refresh_token: str
+    # True only when this request created the account (drives the 'Welcome' vs 'Welcome back' greeting)
+    new_user: bool = False
     token_type: str = "bearer"
     user: TokenUser
