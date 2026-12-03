@@ -19,8 +19,8 @@ WorldCupDNA is a fan identity and prediction platform built for FIFA World Cup 2
 ## Repositories
 | Repo | Contents | URL |
 |---|---|---|
-| `worldcupdna-backend` | FastAPI + Python | github.com/abednegoingplaces/worldcupdna-backend |
-| `worldcupdna-frontend` | Next.js + TypeScript | github.com/abednegoingplaces/worldcupdna-frontend |
+| `footballdna-backend` | FastAPI + Python | github.com/abednegoingplaces/footballdna-backend |
+| `footballdna-frontend` | Next.js + TypeScript | github.com/abednegoingplaces/footballdna-frontend |
 
 ---
 
