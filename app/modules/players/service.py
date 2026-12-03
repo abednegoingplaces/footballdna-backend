@@ -4,18 +4,20 @@ Top scorers come from football-data.org (free tier). Player headshots are
 fetched from TheSportsDB (free, no key). Advanced metrics (xG, shot maps)
 come from StatsBomb when configured — see ``app.integrations.statsbomb``.
 """
+from typing import Optional
+
 import httpx
 
 from app.core import cache
 from app.core.config import settings
 from app.integrations.football_data import client as fd
 
-WC = settings.WORLD_CUP_COMPETITION_ID
 _SPORTSDB = "https://www.thesportsdb.com/api/v1/json/3/searchplayers.php"
 
 
-def top_scorers(limit: int = 20) -> list[dict]:
-    raw = fd.scorers(WC, limit=limit)
+def top_scorers(limit: int = 20, competition: Optional[str] = None) -> list[dict]:
+    code = (competition or settings.competition_codes[0]).upper()
+    raw = fd.scorers(code, limit=limit)
     result = []
     for i, s in enumerate(raw):
         player = s.get("player") or {}

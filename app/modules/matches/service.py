@@ -1,4 +1,4 @@
-"""Match logic.
+"""Match logic (multi-league).
 
 Source of truth for fixtures/results is football-data.org. We sync matches
 into our ``matches`` table so predictions can reference them and so we can serve
@@ -16,15 +16,13 @@ from app.integrations.football_data import client as fd
 from app.integrations.football_data.normalize import normalize_match
 from app.modules.matches.models import Match
 
-WC = settings.WORLD_CUP_COMPETITION_ID
-
-# How often a read is allowed to trigger a fresh upstream sync. football-data
-# moves matches SCHEDULED -> IN_PLAY -> FINISHED and only exposes updated scores
-# when you re-poll, so without this the table freezes at its first-synced state
-# (every match "scheduled", no results). The free tier allows 10 req/min and a
-# sync is a single competition-wide request, so a short TTL is safe.
-_SYNC_TTL = timedelta(seconds=90)
-_last_sync: Optional[datetime] = None
+# How often a read is allowed to trigger a fresh upstream sync for one league.
+# football-data moves matches SCHEDULED -> IN_PLAY -> FINISHED and only exposes
+# updated scores when you re-poll. The free tier allows 10 req/min and each
+# league sync is one request, so syncing leagues lazily (only the one being
+# viewed) with a short TTL stays well inside the limit.
+_SYNC_TTL = timedelta(seconds=120)
+_last_sync: dict[str, datetime] = {}
 
 
 def _parse_dt(value: Optional[str]) -> Optional[datetime]:
@@ -33,12 +31,53 @@ def _parse_dt(value: Optional[str]) -> Optional[datetime]:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
+def _check_code(code: Optional[str]) -> Optional[str]:
+    if code is None:
+        return None
+    code = code.upper()
+    if code not in settings.competition_codes and code != "WC":
+        raise HTTPException(status_code=404, detail=f"Unknown competition '{code}'")
+    return code
+
+
+# --- Competitions --------------------------------------------------------------
+
+def competitions() -> list[dict]:
+    """The leagues we follow, with names and emblems (cached upstream for 1h).
+    Falls back to bare codes if the upstream is unavailable."""
+    result = []
+    for code in settings.competition_codes:
+        try:
+            c = fd.get_competition(code)
+            result.append(
+                {
+                    "code": code,
+                    "name": c.get("name") or code,
+                    "emblem": c.get("emblem"),
+                    "area": (c.get("area") or {}).get("name"),
+                    "current_matchday": (c.get("currentSeason") or {}).get("currentMatchday"),
+                }
+            )
+        except Exception:
+            result.append({"code": code, "name": code})
+    return result
+
+
+def teams(code: str) -> list[dict]:
+    code = _check_code(code)
+    return [
+        {"id": t.get("id"), "name": t.get("name"), "short_name": t.get("shortName"),
+         "code": t.get("tla"), "crest": t.get("crest")}
+        for t in fd.teams(code)
+    ]
+
+
 # --- Syncing -----------------------------------------------------------------
 
-def sync_world_cup(db: Session) -> int:
-    """Pull every World Cup fixture from football-data and upsert into the DB.
+def sync_competition(db: Session, code: str) -> int:
+    """Pull the current season of one league from football-data and upsert it.
     Returns the number of matches written."""
-    raw_matches = fd.competition_matches(WC)
+    raw_matches = fd.competition_matches(code)
     count = 0
     for raw in raw_matches:
         data = normalize_match(raw)
@@ -46,6 +85,8 @@ def sync_world_cup(db: Session) -> int:
         existing = db.query(Match).filter(Match.id == match_id).first()
         fields = dict(
             external_id=data["external_id"],
+            competition_code=data["competition_code"] or code,
+            season=data["season"],
             home_team=data["home_team"] or "TBD",
             home_team_code=data["home_team_code"],
             home_team_crest=data["home_team_crest"],
@@ -69,47 +110,90 @@ def sync_world_cup(db: Session) -> int:
             db.add(Match(id=match_id, **fields))
         count += 1
     db.commit()
+    _last_sync[code] = datetime.now(timezone.utc)
+    _score_finished(db, code)
     return count
 
 
-def ensure_synced(db: Session) -> None:
+def _score_finished(db: Session, code: str) -> None:
+    """Award points for predictions on matches that have just finished."""
+    from app.modules.predictions.models import Prediction
+    from app.modules.predictions.service import score_match
+
+    pending = (
+        db.query(Match.id)
+        .join(Prediction, Prediction.match_id == Match.id)
+        .filter(
+            Match.competition_code == code,
+            Match.status == "finished",
+            Match.home_score.isnot(None),
+            Prediction.scored == 0,
+        )
+        .distinct()
+        .all()
+    )
+    for (match_id,) in pending:
+        score_match(db, match_id)
+
+
+def sync_all(db: Session, pause_seconds: float = 7.0) -> dict[str, int]:
+    """Sync every configured league, pausing between requests for the rate limit."""
+    import time
+
+    counts: dict[str, int] = {}
+    for i, code in enumerate(settings.competition_codes):
+        if i:
+            time.sleep(pause_seconds)
+        counts[code] = sync_competition(db, code)
+    return counts
+
+
+def ensure_synced(db: Session, code: Optional[str] = None) -> None:
     """Keep the matches table fresh on read.
 
-    Populates the table on first use (so the app works out of the box) and, once
-    populated, re-syncs at most once per ``_SYNC_TTL`` so live scores and
-    FINISHED results actually propagate from football-data instead of the table
-    freezing at its first-synced state. A dedicated cron (``scripts.sync_matches``)
-    can still be scheduled for tighter refresh during the tournament.
+    Syncs only the league being viewed (or the first configured league when no
+    league is given) at most once per ``_SYNC_TTL``. A cron running
+    ``scripts.sync_matches`` keeps every league fresh in the background.
     """
-    global _last_sync
-    if not settings.FOOTBALL_API_KEY:
+    if not settings.FOOTBALL_API_KEY or code == "WC":
         return
+    code = code or settings.competition_codes[0]
     now = datetime.now(timezone.utc)
-    is_empty = db.query(Match).count() == 0
-    is_stale = _last_sync is None or (now - _last_sync) > _SYNC_TTL
-    if not (is_empty or is_stale):
+    last = _last_sync.get(code)
+    if last and (now - last) <= _SYNC_TTL:
         return
     # Mark the attempt up front so concurrent requests don't all hit the upstream
     # within the same window; on failure we keep serving the cached DB rows.
-    _last_sync = now
+    _last_sync[code] = now
     try:
-        sync_world_cup(db)
+        sync_competition(db, code)
     except Exception:
-        # Don't break reads if the upstream is unavailable.
-        pass
+        db.rollback()
+
+
+def _scoped(db: Session, code: Optional[str]):
+    query = db.query(Match)
+    if code:
+        query = query.filter(Match.competition_code == code)
+    else:
+        # Default views cover the live leagues, not the archived World Cup.
+        query = query.filter(Match.competition_code.in_(settings.competition_codes))
+    return query
 
 
 # --- Reads -------------------------------------------------------------------
 
 def list_matches(
     db: Session,
+    competition: Optional[str] = None,
     stage: Optional[str] = None,
     status: Optional[str] = None,
     group: Optional[str] = None,
     matchday: Optional[int] = None,
 ) -> list[Match]:
-    ensure_synced(db)
-    query = db.query(Match)
+    code = _check_code(competition)
+    ensure_synced(db, code)
+    query = _scoped(db, code)
     if stage:
         query = query.filter(Match.stage.ilike(f"%{stage}%"))
     if status:
@@ -121,27 +205,29 @@ def list_matches(
     return query.order_by(Match.match_date).all()
 
 
-def _between(db: Session, start: datetime, end: datetime) -> list[Match]:
+def _between(db: Session, code: Optional[str], start: datetime, end: datetime) -> list[Match]:
     return (
-        db.query(Match)
+        _scoped(db, code)
         .filter(Match.match_date >= start, Match.match_date < end)
         .order_by(Match.match_date)
         .all()
     )
 
 
-def today(db: Session) -> list[Match]:
-    ensure_synced(db)
+def today(db: Session, competition: Optional[str] = None) -> list[Match]:
+    code = _check_code(competition)
+    ensure_synced(db, code)
     now = datetime.now(timezone.utc)
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    return _between(db, start, start + timedelta(days=1))
+    return _between(db, code, start, start + timedelta(days=1))
 
 
-def recent(db: Session, days: int = 3) -> list[Match]:
-    ensure_synced(db)
+def recent(db: Session, days: int = 3, competition: Optional[str] = None) -> list[Match]:
+    code = _check_code(competition)
+    ensure_synced(db, code)
     now = datetime.now(timezone.utc)
     matches = (
-        db.query(Match)
+        _scoped(db, code)
         .filter(
             Match.match_date >= now - timedelta(days=days),
             Match.match_date <= now,
@@ -153,11 +239,12 @@ def recent(db: Session, days: int = 3) -> list[Match]:
     return matches
 
 
-def upcoming(db: Session, limit: int = 12) -> list[Match]:
-    ensure_synced(db)
+def upcoming(db: Session, limit: int = 12, competition: Optional[str] = None) -> list[Match]:
+    code = _check_code(competition)
+    ensure_synced(db, code)
     now = datetime.now(timezone.utc)
     return (
-        db.query(Match)
+        _scoped(db, code)
         .filter(Match.match_date >= now, Match.status == "scheduled")
         .order_by(Match.match_date)
         .limit(limit)
@@ -165,10 +252,11 @@ def upcoming(db: Session, limit: int = 12) -> list[Match]:
     )
 
 
-def live(db: Session) -> list[Match]:
-    ensure_synced(db)
+def live(db: Session, competition: Optional[str] = None) -> list[Match]:
+    code = _check_code(competition)
+    ensure_synced(db, code)
     return (
-        db.query(Match)
+        _scoped(db, code)
         .filter(Match.status == "live")
         .order_by(Match.match_date)
         .all()
@@ -182,9 +270,10 @@ def get(db: Session, match_id: str) -> Match:
     return match
 
 
-def standings() -> list[dict]:
-    """Live group standings from football-data, flattened to our shape."""
-    groups = fd.standings(WC)
+def standings(competition: Optional[str] = None) -> list[dict]:
+    """Live league table (or UCL league-phase table) from football-data."""
+    code = _check_code(competition) or settings.competition_codes[0]
+    groups = fd.standings(code)
     result = []
     for g in groups:
         if g.get("type") and g["type"] != "TOTAL":

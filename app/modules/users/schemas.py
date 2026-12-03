@@ -10,6 +10,8 @@ class UserPublic(BaseModel):
     id: str
     username: str
     favorite_team: Optional[str] = None
+    favorite_team_crest: Optional[str] = None
+    favorite_competition: Optional[str] = None
     tactical_style: Optional[str] = None
     avatar_url: Optional[str] = None
     total_points: int = 0
@@ -28,6 +30,8 @@ class UserUpdate(BaseModel):
     username: Optional[str] = None
     full_name: Optional[str] = None
     favorite_team: Optional[str] = None
+    favorite_team_crest: Optional[str] = None
+    favorite_competition: Optional[str] = None
     tactical_style: Optional[str] = None
     rivalry_level: Optional[int] = None
     avatar_url: Optional[str] = None
@@ -35,5 +39,7 @@ class UserUpdate(BaseModel):
 
 class InterestsUpdate(BaseModel):
     favorite_team: Optional[str] = None
+    favorite_team_crest: Optional[str] = None
+    favorite_competition: Optional[str] = None
     tactical_style: Optional[str] = None
     rivalry_level: Optional[int] = None

@@ -1,3 +1,5 @@
+from typing import Optional
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -21,9 +23,10 @@ def update_score(match_id: str, payload: ScoreUpdate, db: Session = Depends(get_
 
 
 @router.post("/matches/sync")
-def sync_matches(db: Session = Depends(get_db)):
-    count = matches_service.sync_world_cup(db)
-    return {"synced": count}
+def sync_matches(competition: Optional[str] = None, db: Session = Depends(get_db)):
+    if competition:
+        return {"synced": {competition.upper(): matches_service.sync_competition(db, competition.upper())}}
+    return {"synced": matches_service.sync_all(db)}
 
 
 @router.get("/stats", response_model=PlatformStats)

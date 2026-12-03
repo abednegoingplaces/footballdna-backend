@@ -15,7 +15,11 @@ router = APIRouter(prefix="/leaderboard", tags=["leaderboard"])
 @router.get("/", response_model=Leaderboard)
 def get_leaderboard(
     limit: int = 100,
+    competition: Optional[str] = None,
     db: Session = Depends(get_db),
     user: Optional[User] = Depends(get_optional_user),
 ):
+    """Global board by default; pass ?competition=PL for one league."""
+    if competition:
+        return service.league_board_for(db, competition.upper(), user, limit)
     return service.board_for(db, user, limit)

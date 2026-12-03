@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # --- Core ---
-    APP_NAME: str = "WorldCupDNA API"
+    APP_NAME: str = "FootballDNA API"
     APP_VERSION: str = "2.0.0"
     ENVIRONMENT: str = "development"
     API_PREFIX: str = "/api/v1"
@@ -32,7 +32,9 @@ class Settings(BaseSettings):
     # --- football-data.org ---
     FOOTBALL_API_KEY: str = ""
     FOOTBALL_API_BASE: str = "https://api.football-data.org/v4"
-    WORLD_CUP_COMPETITION_ID: int = 2000  # FIFA World Cup (free tier)
+    # Leagues we follow (football-data.org free-tier codes), in display order.
+    # Comma-separated so it can be overridden with an env var.
+    COMPETITIONS: str = "PL,CL,PD,SA,BL1,FL1"
     FOOTBALL_CACHE_TTL: int = 60  # seconds — protects the 10 req/min free limit
 
     # --- StatsBomb (open data is free; paid API needs credentials) ---
@@ -47,6 +49,10 @@ class Settings(BaseSettings):
     STRIPE_SECRET_KEY: str = ""
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
+
+    @property
+    def competition_codes(self) -> list[str]:
+        return [c.strip().upper() for c in self.COMPETITIONS.split(",") if c.strip()]
 
     @property
     def cors_origin_list(self) -> list[str]:

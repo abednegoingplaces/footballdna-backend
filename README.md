@@ -1,8 +1,16 @@
-# WorldCupDNA Backend API
+# FootballDNA Backend API
 
-A FIFA World Cup 2026 fan identity & prediction platform. Fans build a "Football
-DNA" profile, predict scores for real fixtures, climb a global leaderboard,
-track live standings, and find watch-party venues.
+A club football fan identity & prediction platform (formerly WorldCupDNA). Fans
+build a "Football DNA" profile around their club, predict scores for real
+fixtures across the Premier League, Champions League, La Liga, Serie A,
+Bundesliga and Ligue 1, climb global and per-league leaderboards, track live
+tables, and find watch-party venues.
+
+Leagues are set by the `COMPETITIONS` env var (default `PL,CL,PD,SA,BL1,FL1`).
+Most read endpoints accept `?competition=PL`. Old World Cup rows are kept with
+`competition_code = 'WC'`.
+
+After deploying this version, run the migration once: `python -m scripts.migrate`.
 
 - **Live API:** https://worldcupdna-backend.onrender.com
 - **Interactive docs:** https://worldcupdna-backend.onrender.com/docs
@@ -11,7 +19,7 @@ track live standings, and find watch-party venues.
 
 - **FastAPI** (modular monolith) on Python 3.11
 - **PostgreSQL** (Neon)
-- **football-data.org** for real WC 2026 fixtures, scores, standings, scorers
+- **football-data.org** for real league fixtures, scores, tables, scorers
 - **StatsBomb** for advanced analytics (xG, shot maps)
 - Deployed on **Render**
 
