@@ -147,8 +147,11 @@ def test_payment_routes_are_not_exposed(client):
     assert client.post("/api/v1/payments/subscribe", json={"plan": "premium"}, headers=auth(t)).status_code == 404
 
 
-def test_venue_submissions_are_rate_limited(client):
-    body = {"name": "Bar", "address": "1 Road", "city": "Nairobi"}
+def test_venue_submissions_are_rate_limited(client, monkeypatch):
+    from app.modules.venues import service as venues
+
+    monkeypatch.setattr(venues, "geocode", lambda *a, **k: None)
+    body = {"name": "Bar", "address": "1 Road", "city": "Nairobi", "country": "Kenya"}
     codes = [client.post("/api/v1/venues/submit", json=body).status_code for _ in range(7)]
     assert codes[:5] == [201] * 5
     assert 429 in codes
@@ -184,3 +187,39 @@ def test_profile_rename_cannot_take_existing_name(client):
     t = register(client, "second")
     r = client.patch("/api/v1/users/me", json={"username": "FIRST"}, headers=auth(t))
     assert r.status_code == 400
+
+
+# --- Watch parties worldwide ----------------------------------------------------
+
+def _venue(db, name, city, country, lat, lng):
+    from app.modules.venues.models import Venue
+
+    db.add(Venue(name=name, address=f"1 {city} St", city=city, country=country, lat=lat, lng=lng, verified=True))
+    db.commit()
+
+
+def test_venues_search_any_country_and_sort_by_distance(client, db):
+    _venue(db, "Nairobi Bar", "Nairobi", "Kenya", -1.29, 36.82)
+    _venue(db, "London Pub", "London", "United Kingdom", 51.51, -0.13)
+    _venue(db, "Lagos Lounge", "Lagos", "Nigeria", 6.52, 3.38)
+    names = lambda r: [v["name"] for v in r.json()["venues"]]
+    assert names(client.get("/api/v1/venues/", params={"q": "united kingdom"})) == ["London Pub"]
+    # Standing in Paris, London is nearest, Nairobi farthest.
+    near = names(client.get("/api/v1/venues/", params={"lat": 48.85, "lng": 2.35}))
+    assert near[0] == "London Pub" and near[-1] == "Nairobi Bar"
+    assert names(client.get("/api/v1/venues/", params={"lat": 48.85, "lng": 2.35, "radius_km": 500})) == ["London Pub"]
+
+
+def test_venue_submission_ignores_submitted_by_from_body(client, db, monkeypatch):
+    from app.modules.venues import service as venues
+    from app.modules.venues.models import VenueSubmission
+
+    monkeypatch.setattr(venues, "geocode", lambda *a, **k: (40.0, -3.7))
+    body = {"name": "Madrid Bar", "address": "Calle 1", "city": "Madrid", "country": "Spain", "submitted_by": "someone-else"}
+    assert client.post("/api/v1/venues/submit", json=body).status_code == 201
+    sub = db.query(VenueSubmission).filter_by(name="Madrid Bar").one()
+    assert sub.submitted_by is None and sub.lat == 40.0
+
+
+def test_venue_submission_needs_country(client):
+    assert client.post("/api/v1/venues/submit", json={"name": "X Bar", "address": "1 Road", "city": "Lima"}).status_code == 422

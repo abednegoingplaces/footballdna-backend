@@ -1,6 +1,6 @@
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict
 
 
 class VenueOut(BaseModel):
@@ -26,13 +26,15 @@ class VenueList(BaseModel):
 
 
 class VenueSubmissionCreate(BaseModel):
-    submitted_by: Optional[str] = None
-    name: str
-    address: str
-    city: str
-    county: Optional[str] = None
-    country: str = "Kenya"
-    lat: Optional[float] = None
-    lng: Optional[float] = None
-    description: Optional[str] = None
-    contact: Optional[str] = None
+    """A fan's suggestion for a venue anywhere in the world. Who submitted it is
+    taken from the signed-in user, never from the request body."""
+
+    name: str = Field(min_length=2, max_length=120)
+    address: str = Field(min_length=3, max_length=200)
+    city: str = Field(min_length=2, max_length=80)
+    county: Optional[str] = Field(default=None, max_length=80)  # state / region / county
+    country: str = Field(min_length=2, max_length=80)
+    lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    lng: Optional[float] = Field(default=None, ge=-180, le=180)
+    description: Optional[str] = Field(default=None, max_length=500)
+    contact: Optional[str] = Field(default=None, max_length=120)
