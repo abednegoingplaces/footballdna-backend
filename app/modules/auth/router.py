@@ -99,7 +99,7 @@ def auth_features():
     """Which optional sign-in features are switched on, so the site only shows working buttons."""
     return {
         "google_client_id": settings.GOOGLE_CLIENT_ID or None,
-        "password_reset": settings.email_enabled,
+        "password_reset": settings.email_enabled and settings.PASSWORD_RESET_LIVE,
     }
 
 

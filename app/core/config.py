@@ -57,6 +57,10 @@ class Settings(BaseSettings):
     # Brevo (free, 300/day) sends over HTTPS, which Render's free plan allows.
     # MAIL_FROM must be a sender address verified in Brevo.
     BREVO_API_KEY: str = ""
+    # Show "Forgot password?" only after a real reset email has been confirmed
+    # delivered from production. Email can be configured but not yet working
+    # (e.g. Brevo hasn't activated the account), so this is a separate switch.
+    PASSWORD_RESET_LIVE: bool = False
 
     @property
     def email_enabled(self) -> bool:
