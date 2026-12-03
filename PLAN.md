@@ -131,8 +131,8 @@ WorldCupDNA is a fan identity and prediction platform built for FIFA World Cup 2
 ## Live URLs
 | Service | URL |
 |---|---|
-| Backend API | https://worldcupdna-backend.onrender.com |
-| API Docs | https://worldcupdna-backend.onrender.com/docs |
+| Backend API | https://footballdna-backend.onrender.com |
+| API Docs | https://footballdna-backend.onrender.com/docs |
 | Database | Neontech PostgreSQL |
 | Frontend | Coming soon — Vercel |
 

@@ -12,8 +12,8 @@ Most read endpoints accept `?competition=PL`. Old World Cup rows are kept with
 
 After deploying this version, run the migration once: `python -m scripts.migrate`.
 
-- **Live API:** https://worldcupdna-backend.onrender.com
-- **Interactive docs:** https://worldcupdna-backend.onrender.com/docs
+- **Live API:** https://footballdna-backend.onrender.com
+- **Interactive docs:** https://footballdna-backend.onrender.com/docs
 
 ## Stack
 
