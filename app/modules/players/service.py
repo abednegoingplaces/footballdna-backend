@@ -45,11 +45,15 @@ def _club_key(team: str) -> str:
     return words[0] if words else team.lower()
 
 
-def player_photo(player_name: str, team: Optional[str] = None) -> dict:
-    """Headshot for a player. When ``team`` is given, only a player at that club
-    counts, so two players with the same name never swap faces."""
+def player_photo(
+    player_name: str, team: Optional[str] = None, nationality: Optional[str] = None
+) -> dict:
+    """Headshot for a player. A result only counts if it is at ``team`` or, when
+    the club does not match (TheSportsDB sometimes only has a national-team
+    entry), shares ``nationality``. So two players with the same name never
+    swap faces."""
     name = player_name.replace("_", " ")
-    cache_key = f"player_photo:{name.lower()}:{(team or '').lower()}"
+    cache_key = f"player_photo:{name.lower()}:{(team or '').lower()}:{(nationality or '').lower()}"
 
     def _fetch():
         try:
@@ -60,7 +64,17 @@ def player_photo(player_name: str, team: Optional[str] = None) -> dict:
                 players = [p for p in players if (p.get("strSport") or "Soccer") == "Soccer"]
                 if team:
                     key = _club_key(team)
-                    players = [p for p in players if key in (p.get("strTeam") or "").lower()]
+                    at_club = [p for p in players if key in (p.get("strTeam") or "").lower()]
+                    if at_club:
+                        players = at_club
+                    elif nationality:
+                        nat = nationality.lower()
+                        players = [
+                            p for p in players
+                            if nat in ((p.get("strNationality") or "") + " " + (p.get("strTeam") or "")).lower()
+                        ]
+                    else:
+                        players = []
                 for p in players:
                     photo = p.get("strCutout") or p.get("strThumb")
                     if photo:
