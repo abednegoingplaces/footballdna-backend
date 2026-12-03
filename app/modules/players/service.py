@@ -12,7 +12,8 @@ from app.core import cache
 from app.core.config import settings
 from app.integrations.football_data import client as fd
 
-_SPORTSDB = "https://www.thesportsdb.com/api/v1/json/3/searchplayers.php"
+# "123" is TheSportsDB's current free key (the old "3" key was retired).
+_SPORTSDB = "https://www.thesportsdb.com/api/v1/json/123/searchplayers.php"
 
 
 def top_scorers(limit: int = 20, competition: Optional[str] = None) -> list[dict]:
@@ -38,18 +39,32 @@ def top_scorers(limit: int = 20, competition: Optional[str] = None) -> list[dict
     return result
 
 
-def player_photo(player_name: str) -> dict:
+def _club_key(team: str) -> str:
+    """'Sporting Clube de Portugal' -> 'sporting'; drops FC/AC/CF-style tokens."""
+    words = [w for w in team.lower().replace(".", "").split() if len(w) > 3 or w.isdigit()]
+    return words[0] if words else team.lower()
+
+
+def player_photo(player_name: str, team: Optional[str] = None) -> dict:
+    """Headshot for a player. When ``team`` is given, only a player at that club
+    counts, so two players with the same name never swap faces."""
     name = player_name.replace("_", " ")
-    cache_key = f"player_photo:{name.lower()}"
+    cache_key = f"player_photo:{name.lower()}:{(team or '').lower()}"
 
     def _fetch():
         try:
-            resp = httpx.get(_SPORTSDB, params={"p": name}, timeout=10)
+            resp = httpx.get(_SPORTSDB, params={"p": name.replace(" ", "_")}, timeout=10)
             if resp.status_code == 200:
-                data = resp.json()
-                players = data.get("player") or []
-                if players:
-                    return {"photo": players[0].get("strThumb")}
+                players = (resp.json() or {}).get("player") or []
+                # Name searches can hit other sports; keep footballers only.
+                players = [p for p in players if (p.get("strSport") or "Soccer") == "Soccer"]
+                if team:
+                    key = _club_key(team)
+                    players = [p for p in players if key in (p.get("strTeam") or "").lower()]
+                for p in players:
+                    photo = p.get("strCutout") or p.get("strThumb")
+                    if photo:
+                        return {"photo": photo}
         except Exception:
             pass
         return {"photo": None}

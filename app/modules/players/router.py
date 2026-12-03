@@ -19,5 +19,5 @@ def top_scorers(limit: int = 20, competition: Optional[str] = None):
 
 
 @router.get("/photo/{player_name}")
-def player_photo(player_name: str):
-    return service.player_photo(player_name)
+def player_photo(player_name: str, team: Optional[str] = None):
+    return service.player_photo(player_name, team)
