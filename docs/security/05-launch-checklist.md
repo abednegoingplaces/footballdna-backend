@@ -24,8 +24,8 @@ Tick an item only when there is a test or commit to point to.
 - [x] Python dependencies: `pip-audit` reports no known vulnerabilities (3 Dec 2026, after upgrading FastAPI/Starlette and replacing python-jose with PyJWT).
 
 ## Before switching on email or Google
-- [ ] Brevo: sender address verified, `BREVO_API_KEY` and `MAIL_FROM` set on Render.
-- [ ] Send a real reset email from the deployed API and receive it, before the "Forgot password?" link is shown to users.
+- [x] Brevo: account activated, restricted API key (transactional email only) set on Render with `MAIL_FROM`. *(3 Dec 2026)*
+- [x] Real reset email sent from the deployed API and received (3 Dec 2026); link switched on with `PASSWORD_RESET_LIVE=true`.
 - [ ] Add Google sign-in to the privacy policy when it goes live.
 
 ## Before paying clients or sensitive data
