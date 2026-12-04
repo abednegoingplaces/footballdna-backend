@@ -270,3 +270,32 @@ def test_promotion_request_saved_and_rate_limited(client):
     body = {"venue_name": "Goal Lounge", "city": "Kisumu", "country": "Kenya", "contact_name": "Owner", "contact": "+254700000000"}
     codes = [client.post("/api/v1/venues/promote", json=body).status_code for _ in range(4)]
     assert codes[:3] == [201] * 3 and codes[3] == 429
+
+
+# --- OpenStreetMap import ---------------------------------------------------------
+
+def test_osm_import_creates_then_updates_without_duplicates(client, db, monkeypatch):
+    from app.modules.venues import osm_import
+    from app.modules.venues.models import Venue
+
+    fake = [
+        {"type": "node", "id": 1, "lat": -0.0917, "lon": 34.768, "tags": {"name": "Kisumu Sports Bar", "amenity": "bar", "addr:city": "Kisumu"}},
+        {"type": "way", "id": 2, "center": {"lat": -4.04, "lon": 39.66}, "tags": {"name": "Mombasa Pub", "amenity": "pub"}},
+        {"type": "node", "id": 3, "lat": 0.5, "lon": 35.2, "tags": {"amenity": "bar"}},  # no name: skipped
+    ]
+    monkeypatch.setattr(osm_import, "_fetch", lambda iso, full: fake)
+    assert osm_import.import_country("KE", "Kenya", True) == 2
+    fake[0]["tags"]["name"] = "Kisumu Sports Bar & Grill"
+    assert osm_import.import_country("KE", "Kenya", True) == 2
+    db.expire_all()
+    rows = db.query(Venue).filter_by(source="osm").all()
+    assert len(rows) == 2
+    kisumu = [v for v in rows if v.external_id == "node/1"][0]
+    assert kisumu.name == "Kisumu Sports Bar & Grill" and kisumu.city == "Kisumu" and abs(kisumu.lat + 0.0917) < 1e-6
+    assert client.get("/api/v1/venues/", params={"country": "Kenya"}).json()["total"] == 2
+
+
+def test_osm_import_admin_only(client):
+    t = register(client, "nobody")
+    r = client.post("/api/v1/admin/venues/import-osm", json=[{"code": "KE", "name": "Kenya", "full": True}], headers=auth(t))
+    assert r.status_code == 403

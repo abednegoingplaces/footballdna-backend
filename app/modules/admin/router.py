@@ -1,6 +1,7 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -105,3 +106,29 @@ def feature_venue(venue_id: str, payload: FeatureVenue, db: Session = Depends(ge
 def verify_venue(venue_id: str, payload: VerifyVenue, db: Session = Depends(get_db)):
     v = venues_service.set_verified(db, venue_id, payload.verified)
     return {"id": v.id, "verified": v.verified}
+
+
+# --- OpenStreetMap venue import ----------------------------------------------------
+
+class ImportCountry(BaseModel):
+    code: str = Field(min_length=2, max_length=2)
+    name: str = Field(min_length=2, max_length=80)
+    full: bool = False  # True: every named bar/pub; False: football venues only
+
+
+@router.post("/venues/import-osm")
+def import_osm(countries: list[ImportCountry]):
+    from app.modules.venues import osm_import
+
+    if not countries or len(countries) > 260:
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=400, detail="Send between 1 and 260 countries")
+    return osm_import.start([{"code": c.code.upper(), "name": c.name, "full": c.full} for c in countries])
+
+
+@router.get("/venues/import-osm")
+def import_osm_status():
+    from app.modules.venues import osm_import
+
+    return osm_import.snapshot()

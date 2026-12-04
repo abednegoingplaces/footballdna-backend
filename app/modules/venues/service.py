@@ -37,6 +37,7 @@ def search(
     lat: Optional[float] = None,
     lng: Optional[float] = None,
     radius_km: Optional[float] = None,
+    limit: int = 300,
 ) -> list[dict]:
     """Venues anywhere in the world. ``q`` matches name, area, city, region or
     country. With lat/lng the list is sorted by distance (and cut off at
@@ -78,6 +79,7 @@ def search(
             "verified": v.verified,
             "featured": _is_featured(v, now),
             "deal": v.deal,
+            "source": v.source or "manual",
             "distance_km": None,
         }
         if lat is not None and lng is not None and v.lat and v.lng:
@@ -91,7 +93,7 @@ def search(
         result.sort(key=lambda x: x["distance_km"] if x["distance_km"] is not None else 9999)
     # Featured (paid) venues go first; the stable sort keeps the rest in order.
     result.sort(key=lambda x: not x["featured"])
-    return result
+    return result[:limit]
 
 
 def _is_featured(v: Venue, now: datetime) -> bool:

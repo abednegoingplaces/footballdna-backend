@@ -19,6 +19,7 @@ class VenueOut(BaseModel):
     verified: bool = False
     featured: bool = False
     deal: Optional[str] = None
+    source: Optional[str] = None
     distance_km: Optional[float] = None
 
 

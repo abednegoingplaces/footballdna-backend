@@ -1,6 +1,6 @@
 from typing import Optional
 
-from fastapi import APIRouter, Request, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -22,9 +22,10 @@ def get_venues(
     lat: Optional[float] = None,
     lng: Optional[float] = None,
     radius_km: Optional[float] = None,
+    limit: int = Query(300, ge=1, le=1000),
     db: Session = Depends(get_db),
 ):
-    venues = service.search(db, q, city, county, country, lat, lng, radius_km)
+    venues = service.search(db, q, city, county, country, lat, lng, radius_km, limit)
     return VenueList(venues=venues, total=len(venues))
 
 

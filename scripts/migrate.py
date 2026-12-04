@@ -51,6 +51,10 @@ STATEMENTS = [
     # Featured venues + fan deals
     "ALTER TABLE venues ADD COLUMN IF NOT EXISTS featured_until TIMESTAMPTZ",
     "ALTER TABLE venues ADD COLUMN IF NOT EXISTS deal VARCHAR",
+    # Venue source (manual / OpenStreetMap import)
+    "ALTER TABLE venues ADD COLUMN IF NOT EXISTS source VARCHAR DEFAULT 'manual'",
+    "ALTER TABLE venues ADD COLUMN IF NOT EXISTS external_id VARCHAR",
+    "CREATE INDEX IF NOT EXISTS ix_venues_external_id ON venues (external_id)",
     # timestamp columns were added to legacy tables after their first deploy
     "ALTER TABLE matches ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now()",
     "ALTER TABLE matches ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ",

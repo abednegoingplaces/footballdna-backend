@@ -23,6 +23,9 @@ class Venue(Base):
     featured_until = Column(DateTime(timezone=True), nullable=True)
     # Offer for FootballDNA fans, e.g. "10% off food on match nights".
     deal = Column(String, nullable=True)
+    # Where the venue came from: "manual" (fans/admin) or "osm" (OpenStreetMap import)
+    source = Column(String, nullable=True, default="manual")
+    external_id = Column(String, nullable=True, index=True)  # e.g. "node/12345" for OSM
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
