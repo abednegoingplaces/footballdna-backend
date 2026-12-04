@@ -19,6 +19,28 @@ class Venue(Base):
     lng = Column(Float, nullable=True)
     description = Column(String, nullable=True)
     verified = Column(Boolean, default=False)
+    # Paid placement: shown first and marked "Featured" until this time.
+    featured_until = Column(DateTime(timezone=True), nullable=True)
+    # Offer for FootballDNA fans, e.g. "10% off food on match nights".
+    deal = Column(String, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class PromotionRequest(Base):
+    """A venue asking to be featured. Handled by hand (invoice over M-Pesa)."""
+
+    __tablename__ = "promotion_requests"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    submitted_by = Column(String, nullable=True)
+    venue_name = Column(String, nullable=False)
+    city = Column(String, nullable=False)
+    country = Column(String, nullable=False)
+    contact_name = Column(String, nullable=False)
+    contact = Column(String, nullable=False)  # phone or email the venue chose to give
+    deal = Column(String, nullable=True)      # offer they'd give fans
+    message = Column(String, nullable=True)
+    status = Column(String, default="new")    # new / contacted / done / declined
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 

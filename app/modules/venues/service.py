@@ -1,15 +1,17 @@
 """Watch-party venue discovery (sports bars / fan zones)."""
 import logging
+from datetime import datetime, timedelta, timezone
 import math
 from typing import Optional
 
 import httpx
 
+from fastapi import HTTPException
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.modules.venues.models import Venue, VenueSubmission
-from app.modules.venues.schemas import VenueSubmissionCreate
+from app.modules.venues.models import PromotionRequest, Venue, VenueSubmission
+from app.modules.venues.schemas import PromotionRequestCreate, VenueSubmissionCreate
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -59,6 +61,7 @@ def search(
     if country:
         query = query.filter(Venue.country.ilike(f"%{country}%"))
 
+    now = datetime.now(timezone.utc)
     result: list[dict] = []
     for v in query.all():
         data = {
@@ -73,6 +76,8 @@ def search(
             "lng": v.lng,
             "description": v.description,
             "verified": v.verified,
+            "featured": _is_featured(v, now),
+            "deal": v.deal,
             "distance_km": None,
         }
         if lat is not None and lng is not None and v.lat and v.lng:
@@ -84,7 +89,45 @@ def search(
 
     if lat is not None and lng is not None:
         result.sort(key=lambda x: x["distance_km"] if x["distance_km"] is not None else 9999)
+    # Featured (paid) venues go first; the stable sort keeps the rest in order.
+    result.sort(key=lambda x: not x["featured"])
     return result
+
+
+def _is_featured(v: Venue, now: datetime) -> bool:
+    if not v.featured_until:
+        return False
+    until = v.featured_until if v.featured_until.tzinfo else v.featured_until.replace(tzinfo=timezone.utc)
+    return until > now
+
+
+def request_promotion(db: Session, payload: PromotionRequestCreate, user_id: Optional[str]) -> PromotionRequest:
+    req = PromotionRequest(**payload.model_dump(), submitted_by=user_id, status="new")
+    db.add(req)
+    db.commit()
+    db.refresh(req)
+    return req
+
+
+def feature(db: Session, venue_id: str, days: int, deal: Optional[str]) -> Venue:
+    v = db.query(Venue).filter(Venue.id == venue_id).first()
+    if not v:
+        raise HTTPException(status_code=404, detail="Venue not found")
+    v.featured_until = datetime.now(timezone.utc) + timedelta(days=days) if days else None
+    v.deal = (deal or "").strip() or None
+    db.commit()
+    db.refresh(v)
+    return v
+
+
+def set_verified(db: Session, venue_id: str, verified: bool) -> Venue:
+    v = db.query(Venue).filter(Venue.id == venue_id).first()
+    if not v:
+        raise HTTPException(status_code=404, detail="Venue not found")
+    v.verified = verified
+    db.commit()
+    db.refresh(v)
+    return v
 
 
 def get(db: Session, venue_id: str) -> Optional[Venue]:

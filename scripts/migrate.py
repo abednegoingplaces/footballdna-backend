@@ -48,6 +48,9 @@ STATEMENTS = [
     # Country on the account (watch parties by country)
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS country VARCHAR",
     "CREATE INDEX IF NOT EXISTS ix_users_country ON users (country)",
+    # Featured venues + fan deals
+    "ALTER TABLE venues ADD COLUMN IF NOT EXISTS featured_until TIMESTAMPTZ",
+    "ALTER TABLE venues ADD COLUMN IF NOT EXISTS deal VARCHAR",
     # timestamp columns were added to legacy tables after their first deploy
     "ALTER TABLE matches ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now()",
     "ALTER TABLE matches ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ",

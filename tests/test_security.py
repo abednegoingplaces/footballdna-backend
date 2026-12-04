@@ -235,3 +235,38 @@ def test_signup_saves_country(client):
     assert me.json()["country"] == "Kenya"
     upd = client.put("/api/v1/users/me/interests", json={"country": "Nigeria"}, headers=auth(r.json()))
     assert upd.json()["country"] == "Nigeria"
+
+
+# --- Featured venues ------------------------------------------------------------
+
+def test_featured_venue_listed_first_with_deal(client, db):
+    from app.modules.users.models import User as U
+
+    _venue(db, "Plain Bar", "Nairobi", "Kenya", -1.29, 36.82)
+    _venue(db, "Paid Bar", "Nairobi", "Kenya", -1.30, 36.80)
+    admin = register(client, "boss")
+    u = db.query(U).filter_by(username="boss").one()
+    u.is_admin = True
+    db.commit()
+    vid = [v for v in client.get("/api/v1/venues/").json()["venues"] if v["name"] == "Paid Bar"][0]["id"]
+    r = client.patch(f"/api/v1/admin/venues/{vid}/feature", json={"days": 30, "deal": "Free soda for fans"}, headers=auth(admin))
+    assert r.status_code == 200
+    first = client.get("/api/v1/venues/", params={"country": "Kenya"}).json()["venues"][0]
+    assert first["name"] == "Paid Bar" and first["featured"] is True and first["deal"] == "Free soda for fans"
+    # days=0 removes it
+    client.patch(f"/api/v1/admin/venues/{vid}/feature", json={"days": 0}, headers=auth(admin))
+    paid = [v for v in client.get("/api/v1/venues/").json()["venues"] if v["name"] == "Paid Bar"][0]
+    assert paid["featured"] is False
+
+
+def test_only_admin_can_feature(client, db):
+    _venue(db, "Some Bar", "Lagos", "Nigeria", 6.5, 3.4)
+    t = register(client, "notadmin")
+    vid = client.get("/api/v1/venues/").json()["venues"][0]["id"]
+    assert client.patch(f"/api/v1/admin/venues/{vid}/feature", json={"days": 7}, headers=auth(t)).status_code == 403
+
+
+def test_promotion_request_saved_and_rate_limited(client):
+    body = {"venue_name": "Goal Lounge", "city": "Kisumu", "country": "Kenya", "contact_name": "Owner", "contact": "+254700000000"}
+    codes = [client.post("/api/v1/venues/promote", json=body).status_code for _ in range(4)]
+    assert codes[:3] == [201] * 3 and codes[3] == 429

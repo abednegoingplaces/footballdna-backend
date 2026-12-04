@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.modules.venues import service as venues_service
+from app.modules.venues.schemas import FeatureVenue, VerifyVenue
 from app.core.dependencies import get_current_admin
 from app.modules.admin import service
 from app.modules.admin.schemas import PlatformStats, ScoreUpdate
@@ -63,3 +65,43 @@ def approve_venue(submission_id: str, db: Session = Depends(get_db)):
 @router.post("/venues/{submission_id}/reject")
 def reject_venue(submission_id: str, db: Session = Depends(get_db)):
     return service.reject_venue(db, submission_id)
+
+
+# --- Featured venues ------------------------------------------------------------
+
+@router.get("/promotions")
+def list_promotions(db: Session = Depends(get_db)):
+    from app.modules.venues.models import PromotionRequest
+
+    rows = db.query(PromotionRequest).order_by(PromotionRequest.created_at.desc()).limit(200).all()
+    return [
+        {c.name: getattr(r, c.name) for c in PromotionRequest.__table__.columns}
+        for r in rows
+    ]
+
+
+@router.patch("/promotions/{request_id}")
+def update_promotion(request_id: str, status: str, db: Session = Depends(get_db)):
+    from fastapi import HTTPException
+    from app.modules.venues.models import PromotionRequest
+
+    if status not in ("new", "contacted", "done", "declined"):
+        raise HTTPException(status_code=400, detail="Unknown status")
+    r = db.query(PromotionRequest).filter(PromotionRequest.id == request_id).first()
+    if not r:
+        raise HTTPException(status_code=404, detail="Request not found")
+    r.status = status
+    db.commit()
+    return {"id": r.id, "status": r.status}
+
+
+@router.patch("/venues/{venue_id}/feature")
+def feature_venue(venue_id: str, payload: FeatureVenue, db: Session = Depends(get_db)):
+    v = venues_service.feature(db, venue_id, payload.days, payload.deal)
+    return {"id": v.id, "featured_until": v.featured_until, "deal": v.deal}
+
+
+@router.patch("/venues/{venue_id}/verify")
+def verify_venue(venue_id: str, payload: VerifyVenue, db: Session = Depends(get_db)):
+    v = venues_service.set_verified(db, venue_id, payload.verified)
+    return {"id": v.id, "verified": v.verified}

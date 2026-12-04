@@ -9,7 +9,7 @@ from app.modules.notifications.models import Notification  # noqa: F401
 from app.modules.payments.models import Subscription  # noqa: F401
 from app.modules.predictions.models import Prediction  # noqa: F401
 from app.modules.users.models import User  # noqa: F401
-from app.modules.venues.models import Venue, VenueSubmission  # noqa: F401
+from app.modules.venues.models import PromotionRequest, Venue, VenueSubmission  # noqa: F401
 
 __all__ = [
     "Match",
@@ -19,4 +19,5 @@ __all__ = [
     "User",
     "Venue",
     "VenueSubmission",
+    "PromotionRequest",
 ]

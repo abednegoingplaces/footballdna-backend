@@ -8,7 +8,7 @@ from app.core.dependencies import get_optional_user
 from app.core.ratelimit import client_ip, hit
 from app.modules.users.models import User
 from app.modules.venues import service
-from app.modules.venues.schemas import VenueList, VenueOut, VenueSubmissionCreate
+from app.modules.venues.schemas import PromotionRequestCreate, VenueList, VenueOut, VenueSubmissionCreate
 
 router = APIRouter(prefix="/venues", tags=["venues"])
 
@@ -38,6 +38,19 @@ def submit_venue(
     hit(f"venue-submit:ip:{client_ip(request)}", 5, 3600)
     submission = service.submit(db, payload, user.id if user else None)
     return {"id": submission.id, "status": submission.status}
+
+
+@router.post("/promote", status_code=201)
+def request_promotion(
+    payload: PromotionRequestCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(get_optional_user),
+):
+    """A venue owner asks to be featured. FootballDNA replies by hand."""
+    hit(f"venue-promote:ip:{client_ip(request)}", 3, 3600)
+    req = service.request_promotion(db, payload, user.id if user else None)
+    return {"id": req.id, "status": req.status}
 
 
 @router.get("/{venue_id}", response_model=VenueOut)
