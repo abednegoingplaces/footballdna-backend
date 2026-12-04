@@ -96,17 +96,23 @@ def get_match(match_id: int) -> dict:
     return _get(f"/matches/{match_id}")
 
 
-def standings(competition_id: int) -> list[dict]:
-    data = _get(f"/competitions/{competition_id}/standings", ttl=300)
-    return data.get("standings", [])
+def standings(competition_id, season: Optional[int] = None) -> list[dict]:
+    return standings_full(competition_id, season).get("standings", [])
 
 
-def scorers(competition_id: int, limit: int = 10) -> list[dict]:
-    data = _get(
-        f"/competitions/{competition_id}/scorers",
-        params={"limit": limit},
-        ttl=300,
-    )
+def standings_full(competition_id, season: Optional[int] = None) -> dict:
+    """Whole standings payload (includes the season's dates). ``season`` is the
+    starting year, e.g. 2025 for 2025/26; omit for the current season."""
+    params = {"season": season} if season else None
+    # Finished seasons don't change: cache them for a day.
+    return _get(f"/competitions/{competition_id}/standings", params=params, ttl=86400 if season else 300)
+
+
+def scorers(competition_id, limit: int = 10, season: Optional[int] = None) -> list[dict]:
+    params: dict[str, Any] = {"limit": limit}
+    if season:
+        params["season"] = season
+    data = _get(f"/competitions/{competition_id}/scorers", params=params, ttl=86400 if season else 300)
     return data.get("scorers", [])
 
 

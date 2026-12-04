@@ -299,3 +299,24 @@ def test_osm_import_admin_only(client):
     t = register(client, "nobody")
     r = client.post("/api/v1/admin/venues/import-osm", json=[{"code": "KE", "name": "Kenya", "full": True}], headers=auth(t))
     assert r.status_code == 403
+
+
+# --- Season stats -------------------------------------------------------------------
+
+def test_season_stats_computed_from_real_shapes(client, monkeypatch):
+    from app.integrations.football_data import client as fd
+
+    monkeypatch.setattr(fd, "standings_full", lambda code, season=None: {
+        "season": {"startDate": "2025-08-15", "endDate": "2026-05-24"},
+        "standings": [{"type": "TOTAL", "table": [
+            {"position": 1, "team": {"name": "A FC"}, "playedGames": 2, "points": 6, "goalsFor": 5, "goalsAgainst": 1, "goalDifference": 4, "won": 2, "draw": 0, "lost": 0, "form": "W,W"},
+            {"position": 2, "team": {"name": "B FC"}, "playedGames": 2, "points": 0, "goalsFor": 1, "goalsAgainst": 5, "goalDifference": -4, "won": 0, "draw": 0, "lost": 2},
+        ]}],
+    })
+    monkeypatch.setattr(fd, "scorers", lambda code, limit=10, season=None: [
+        {"player": {"name": "Striker"}, "team": {"name": "A FC"}, "goals": 4, "assists": 1, "playedMatches": 2},
+    ])
+    d = client.get("/api/v1/stats/season", params={"competition": "PL", "season": 2025}).json()
+    assert d["season"] == "2025/26"
+    assert d["summary"] == {"total_goals": 6, "matches_played": 2, "goals_per_match": 3.0, "best_attack": "A FC", "best_defence": "A FC"}
+    assert d["scorers"][0]["goals_per_game"] == 2.0 and d["teams"][0]["points_per_game"] == 3.0

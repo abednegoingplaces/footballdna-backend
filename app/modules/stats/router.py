@@ -1,4 +1,8 @@
-from fastapi import APIRouter, HTTPException
+from typing import Optional
+
+from fastapi import APIRouter, HTTPException, Query
+
+from app.integrations.football_data.client import FootballDataError
 
 from app.integrations.statsbomb.client import StatsBombError
 from app.modules.stats import service
@@ -19,6 +23,18 @@ def data_source():
             else "Free historical data (past tournaments, full xG)"
         ),
     }
+
+
+@router.get("/season")
+def season_stats(
+    competition: Optional[str] = None,
+    season: Optional[int] = Query(None, ge=2015, le=2100, description="Start year, e.g. 2025 for 2025/26"),
+):
+    """This season's (or a past season's) real league numbers from football-data.org."""
+    try:
+        return service.season_stats(competition, season)
+    except FootballDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
 
 
 @router.get("/competitions", response_model=list[CompetitionOut])
